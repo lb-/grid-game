@@ -27,13 +27,13 @@ export const MATCH_DEFAULTS = {
   // with the fewest blue joins goes first; ties are broken by a die roll each.
   turnOrder: 'fixed',
   // Blue action: pull one of your own destroyed cards back into your hand.
-  salvage: false,
+  salvage: true,
   salvageCost: 1, // blue per salvage
   // Green action: jam one join on an opponent's grid, so it produces nothing at the start of
   // their next turn. Bots jam only joins worth at least jamMinValue (blue joins count blueJoinWeight, others 1).
-  jam: false,
+  jam: true,
   jamCost: 2, // green per jam
-  jamColours: 'BG', // join colours that can be jammed (B, G, R)
+  jamColours: 'R', // join colours that can be jammed (B, G, R)
   jamMinValue: 0,
   attacks: true, // false = everyone just builds (baseline for comparison)
   maxRounds: 120,

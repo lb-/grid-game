@@ -22,16 +22,16 @@ Browser game (JavaScript). Stack TBD. All numbers are starting values for playte
 - Joins between these cards feed turn 2.
 
 ## 4. Card states
-`In deck → In hand → Staged → On grid (healthy / defended / damaged) → Destroyed`
+`In deck → In hand → Staged → On grid (healthy / defended / damaged) → Destroyed (own pile)`
 
 - **Staged:** chosen for placement this turn. Visible to opponents, but cannot be attacked or removed.
 - **Defended:** has a defence token. **Maximum 1 token per card.**
-- **Damaged:** flipped upside down. Produces nothing and cannot move.
-- **Destroyed:** removed from the game entirely (no discard pile).
+- **Damaged:** flipped upside down. Produces nothing.
+- **Destroyed:** removed from the grid into the owner's **destroyed pile**. It is out of play, but a blue action can salvage it back into hand (section 8).
 
 ## 5. Rotation
-- When a card is placed, or moved, it can be put in **any rotation**.
-- Once on the grid it cannot be rotated except by moving it.
+- When a card is placed it can be put in **any rotation**.
+- Once on the grid it cannot be rotated.
 
 ## 6. Resources
 - Each **joined edge** gives 1 resource of that colour. A join is two orthogonally adjacent placed cards with matching, non-blank colours.
@@ -40,6 +40,7 @@ Browser game (JavaScript). Stack TBD. All numbers are starting values for playte
 - **Damaged cards produce nothing.**
 - Resources are counted at the **start of your turn** from the board as it stands.
 - There is **no free blue**. All blue comes from joins, so the landing turn should aim for at least one blue join.
+- **Jammed joins** (section 8) produce nothing at the start of the owner's next turn.
 - Unspent resources are lost at end of turn.
 
 ## 7. Turn flow (turn 2 onwards)
@@ -52,12 +53,13 @@ Browser game (JavaScript). Stack TBD. All numbers are starting values for playte
 ## 8. Spending
 | Resource | Actions |
 |---|---|
-| 🟦 Blue | Draw a card (only if deck non-empty) · Stage a card from hand · Move a card (+1 green) |
-| 🟩 Green | Repair a damaged card (**2 green**) · Add a defence token to a placed card (**2 green**) · Move a card (+1 blue) |
+| 🟦 Blue | Draw a card (only if deck non-empty) · Stage a card from hand · **Salvage** a card from your destroyed pile into your hand (**1 blue**) |
+| 🟩 Green | Repair a damaged card (**2 green**) · Add a defence token to a placed card (**2 green**) · **Jam** an opponent's red join (**2 green**) |
 | 🟥 Red | Attacks only |
 
 - Several cards can be staged per turn (1 blue each).
-- **Move:** costs 1 blue + 1 green. The card goes to an orthogonally adjacent square and may be re-rotated. Damaged cards cannot move.
+- **Jam:** choose one **red** join on an opponent's grid. It produces nothing at the start of that opponent's next turn, then returns. Only red joins can be jammed (blue and green cannot). Jamming never damages a card.
+- **Salvage:** take any card from your own destroyed pile into your hand. It then needs to be staged (1 blue) as normal.
 
 ## 9. Attacks
 - **Red only.** There is no blue cost.
@@ -143,12 +145,14 @@ A full grid needs 36 of the 54 cards, so 18 can be lost before elimination.
 - Repair cost (currently 2 green) and defence cost (currently 2 green)
 - Defence cap (currently 1 per card)
 - Deck size: 54 (multiple of six). Going from 48 to 54 cards made no meaningful difference to lock-outs, length or balance
-- Simulation (2 players, bots, 54-card deck, about 1,200 games): about 12-13 rounds to win (median 12), about 4 cards destroyed per game, about 70% of attacks hit a card, ~99% of games end by a full grid; first player wins about 49% and the second about 51% (within noise), ties under 1%
+- Jam cost (currently 2 green, red joins only) and salvage cost (currently 1 blue)
+- Simulation (2 players, bots, 54-card deck, jam + salvage, about 1,200 games): about 11-12 rounds to win (median 11), about 2.5 cards destroyed per game, about 25 attacks per game, ~99% of games end by a full grid; first player wins about 59% (jam favours the first player), ties under 1%. Jam is used about 17 times per game, salvage about 1.5 times
 
 ## 13. Open items
 - **Blue lock-out (accepted as part of the strategy):** a player with no blue joins (usually after attacks damage their blue cards) cannot draw or stage. In simulation about 1 in 10 players is locked out at some point, about 1 in 20 for 3+ turns in a row, and about 1 in 5 games has at least one lock-out. Recovery is by repairing blue-producing cards (2 green each). No extra rule is planned.
 - **First-player advantage:** the finish-round rule brings it to about 50/50 in simulation (60-66% without it). "Fewest landing blue joins goes first" was tested and overcorrects, so it is not used.
-- Move action is not yet simulated
+- Move action was removed (simulated, almost never used)
+- **First-player advantage returned with jam** (about 59/41): jam at 2 green favours whoever jams first. Attacks are also weaker (red jammed), so attacks are being tuned next.
 - Multi-player (3+) balance is untested; bot targeting skews the results
 - Data model and tech stack
 - Multiplayer turn order and UI
