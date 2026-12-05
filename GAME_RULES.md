@@ -25,7 +25,7 @@ Browser game (JavaScript). Stack TBD. All numbers are starting values for playte
 `In deck → In hand → Staged → On grid (healthy / defended / damaged) → Destroyed`
 
 - **Staged:** chosen for placement this turn. Visible to opponents, but cannot be attacked or removed.
-- **Defended:** one or more defence tokens (no limit).
+- **Defended:** has a defence token. **Maximum 1 token per card.**
 - **Damaged:** flipped upside down. Produces nothing and cannot move.
 - **Destroyed:** removed from the game entirely (no discard pile).
 
@@ -52,7 +52,7 @@ Browser game (JavaScript). Stack TBD. All numbers are starting values for playte
 | Resource | Actions |
 |---|---|
 | 🟦 Blue | Draw a card (only if deck non-empty) · Stage a card from hand · Move a card (+1 green) |
-| 🟩 Green | Repair a damaged card · Add a defence token to a placed card · Move a card (+1 blue) |
+| 🟩 Green | Repair a damaged card (**2 green**) · Add a defence token to a placed card · Move a card (+1 blue) |
 | 🟥 Red | Attacks only |
 
 - Several cards can be staged per turn (1 blue each).
@@ -67,7 +67,7 @@ Browser game (JavaScript). Stack TBD. All numbers are starting values for playte
 - Only blocks of 2 or 3 red. Several attacks per turn are allowed, each with its own target.
 
 **Hit resolution** on the target's grid cell:
-1. Defence token present → remove one token.
+1. Defence token present → remove the token.
 2. Else card healthy → becomes damaged.
 3. Else card damaged → destroyed.
 4. Empty → miss.

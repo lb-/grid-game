@@ -29,7 +29,8 @@
     <label>Damaged count as filled
       <select name="damagedCounts"><option value="no">no</option><option value="yes">yes</option></select>
     </label>
-    <label>Repair cost (green) <input name="repairCost" type="number" value="1" min="1"></label>
+    <label>Repair cost (green) <input name="repairCost" type="number" value="2" min="1"></label>
+    <label>Defence cost (green) <input name="defenceCost" type="number" value="1" min="1"></label>
     <label>Policy
       <select name="policy"><option>planner</option><option>greedy</option><option>random</option></select>
     </label>
@@ -58,6 +59,7 @@
           attacks: data.get('attacks') === 'on',
           maxDefence: Number(data.get('maxDefence')),
           repairCost: Number(data.get('repairCost')),
+          defenceCost: Number(data.get('defenceCost')),
           damagedCountsAsFilled: data.get('damagedCounts') === 'yes',
         },
       };
