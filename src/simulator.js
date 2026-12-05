@@ -10,6 +10,8 @@ export const DEFAULT_CONFIG = {
   startingHand: 6,
   landingCards: 3,
   freeBlue: 1,
+  minBlueCards: 0, // mulligan until the hand has this many cards with a blue edge (0 = no mulligan)
+  maxMulligans: 50,
   maxTurns: 200,
   policy: 'planner', // 'planner' (beam search) | 'greedy' (one card at a time) | 'random'
   blueJoinWeight: 1.5, // players favour blue joins: blue funds drawing and staging
@@ -157,8 +159,15 @@ function planPlacements(grid, hand, count, landing, cfg, rng) {
 export function playGame(deckCards, config, rng) {
   const { gridSize, startingHand, landingCards, freeBlue, maxTurns } = config;
   const total = gridSize * gridSize;
-  const deck = shuffle(deckCards.slice(), rng);
+  let deck = shuffle(deckCards.slice(), rng);
   let hand = deck.splice(0, startingHand);
+  let mulligans = 0;
+  const blueCards = (cards) => cards.filter((card) => card.edges.includes('B')).length;
+  while (blueCards(hand) < config.minBlueCards && mulligans < config.maxMulligans) {
+    mulligans++;
+    deck = shuffle(deckCards.slice(), rng);
+    hand = deck.splice(0, startingHand);
+  }
   let grid = emptyGrid(gridSize);
   const turns = [];
   let placed = 0;
@@ -172,6 +181,7 @@ export function playGame(deckCards, config, rng) {
     turn++;
     const res = countResources(grid);
     const blue = res.B + freeBlue;
+    if (blue === 0) return { completed: false, stuck: true, mulligans, turnsToFull: turn, turns };
     const needed = total - placed;
     let staged = 0;
     let draws = 0;
@@ -191,7 +201,7 @@ export function playGame(deckCards, config, rng) {
     turns.push({ turn, B: res.B, G: res.G, R: res.R, blue, staged, draws });
   }
 
-  return { completed: placed >= total, turnsToFull: turn, turns };
+  return { completed: placed >= total, stuck: false, mulligans, turnsToFull: turn, turns };
 }
 
 function percentile(sorted, p) {
@@ -206,9 +216,13 @@ export function simulate({ games = 1000, seed = 1, deck = buildDeck(), config = 
   const byTurn = [];
   const totals = { B: 0, G: 0, R: 0, blue: 0, turns: 0 };
   let completed = 0;
+  let stuck = 0;
+  let mulligans = 0;
 
   for (let g = 0; g < games; g++) {
     const result = playGame(deck, cfg, rng);
+    if (result.stuck) stuck++;
+    mulligans += result.mulligans;
     if (result.completed) {
       completed++;
       finishTurns.push(result.turnsToFull);
@@ -250,6 +264,8 @@ export function simulate({ games = 1000, seed = 1, deck = buildDeck(), config = 
     seed,
     deck: describeDeck(deck),
     completionRate: completed / games,
+    stuckRate: stuck / games, // no blue at all, so the board can never grow
+    avgMulligans: mulligans / games,
     turnsToFull: {
       mean,
       min: finishTurns[0] ?? null,

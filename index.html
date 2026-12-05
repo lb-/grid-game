@@ -17,6 +17,7 @@
     <label>Games <input name="games" type="number" value="1000" min="1"></label>
     <label>Seed <input name="seed" type="number" value="1"></label>
     <label>Free blue <input name="freeBlue" type="number" value="1" min="0"></label>
+    <label>Mulligan: min blue cards <input name="minBlueCards" type="number" value="0" min="0"></label>
     <label>Policy
       <select name="policy"><option>planner</option><option>greedy</option><option>random</option></select>
     </label>
@@ -35,7 +36,7 @@
         games: Number(data.get('games')),
         seed: Number(data.get('seed')),
         deck: buildDeck(),
-        config: { policy: data.get('policy'), freeBlue: Number(data.get('freeBlue')) },
+        config: { policy: data.get('policy'), freeBlue: Number(data.get('freeBlue')), minBlueCards: Number(data.get('minBlueCards')) },
       });
       document.getElementById('output').textContent = formatReport(result);
     });

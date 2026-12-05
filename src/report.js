@@ -10,7 +10,8 @@ export function formatReport(result) {
     `Deck: ${deck.total} cards | edges B${e.B} G${e.G} R${e.R} blank${e._} | ` +
       `1-blank ${deck.singleBlank}, 2-blank ${deck.doubleBlank}`,
     '',
-    `Completed grid: ${fmt(result.completionRate * 100, 1)}%`,
+    `Mulligan: ${config.minBlueCards ? `until ${config.minBlueCards}+ cards with blue (avg ${fmt(result.avgMulligans)} redraws)` : 'none'}`,
+    `Completed grid: ${fmt(result.completionRate * 100, 1)}%  Stuck with no blue: ${fmt(result.stuckRate * 100, 1)}%`,
     `Turn grid filled: mean ${fmt(t.mean, 1)} | min ${t.min} | p10 ${t.p10} | median ${t.median} | p90 ${t.p90} | max ${t.max}`,
     '',
     `Average resources per turn (turn 2+): blue ${fmt(avg.blue)} (incl. free), joined B ${fmt(avg.B)}, G ${fmt(avg.G)}, R ${fmt(avg.R)}`,
