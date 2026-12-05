@@ -6,7 +6,7 @@ export function formatMatchReport(result) {
   const hits = g.damaged + g.destroyed + g.defenceRemoved;
   return [
     `Matches: ${games}  Seed: ${result.seed}  Players: ${config.players}  Attacks: ${config.attacks ? 'on' : 'off'}`,
-    `Grid ${config.gridSize}x${config.gridSize} | free blue ${config.freeBlue} | mulligan until ${config.minBlueCards}+ blue cards | max defence/card ${config.maxDefence} | repair cost ${config.repairCost} green | defence cost ${config.defenceCost} green | finish round ${config.finishRound} | turn order ${config.turnOrder} | moves ${config.moves ? `on (min gain ${config.moveMinGain})` : 'off'} | damaged cards ${config.damagedCountsAsFilled ? 'count' : 'do not count'} as filled`,
+    `Grid ${config.gridSize}x${config.gridSize} | free blue ${config.freeBlue} | mulligan until ${config.minBlueCards}+ blue cards | max defence/card ${config.maxDefence} | repair cost ${config.repairCost} green | defence cost ${config.defenceCost} green | finish round ${config.finishRound} | turn order ${config.turnOrder} | moves ${config.moves ? `on (1 blue${config.moveGreen ? ` + ${config.moveGreen} green` : ' only'}, min gain ${config.moveMinGain})` : 'off'} | damaged cards ${config.damagedCountsAsFilled ? 'count' : 'do not count'} as filled`,
     '',
     `Wins by seat (ties split): ${wins.map((w, i) => `P${i + 1} ${pct(w)}`).join('  ')}  Ties: ${pct(result.ties)}  Timeouts: ${pct(reasons.timeout)}`,
     ...(config.turnOrder === 'fewestBlue'

@@ -29,6 +29,7 @@ export const MATCH_DEFAULTS = {
   // Move action (1 blue + 1 green): bots move a healthy card to an adjacent empty cell, re-rotating it,
   // only when that raises the weighted join score of the whole grid by at least moveMinGain.
   moves: false,
+  moveGreen: 1, // green per move (0 = a move costs only 1 blue)
   moveMinGain: 2,
   attacks: true, // false = everyone just builds (baseline for comparison)
   maxRounds: 120,
@@ -168,7 +169,7 @@ function bestMove(grid, cfg) {
 
 // Spends 1 blue + 1 green per move. Returns what is left of each.
 function spendMoves(player, res, cfg) {
-  while (res.B >= 1 && res.G >= 1) {
+  while (res.B >= 1 && res.G >= cfg.moveGreen) {
     const move = bestMove(player.grid, cfg);
     if (!move) break;
     const card = player.grid[move.r][move.c];
@@ -176,7 +177,7 @@ function spendMoves(player, res, cfg) {
     card.edges = move.edges;
     player.grid[move.nr][move.nc] = card;
     res.B--;
-    res.G--;
+    res.G -= cfg.moveGreen;
     player.stats.moves++;
   }
 }
