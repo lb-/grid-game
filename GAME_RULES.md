@@ -14,10 +14,11 @@ Browser game (JavaScript). Stack TBD. All numbers are starting values for playte
 ## 2. Setup
 1. Each player shuffles their deck.
 2. Each player draws 6 cards. This is a one-off. There is no draw each turn.
+3. **Free mulligan:** if your opening hand has fewer than 2 cards with a blue edge, you may shuffle it back and draw 6 new cards. You may repeat until the hand qualifies. It costs nothing.
 
 ## 3. Landing turn (turn 1)
 - Place **3 cards** from your hand onto **outer-edge, non-corner** cells. They may touch each other.
-- No resources are produced or spent, and there is no free blue.
+- No resources are produced or spent.
 - Joins between these cards feed turn 2.
 
 ## 4. Card states
@@ -38,11 +39,11 @@ Browser game (JavaScript). Stack TBD. All numbers are starting values for playte
 - Blank edges give nothing, and neither does blank-to-blank. Mismatched colours give nothing and have no penalty.
 - **Damaged cards produce nothing.**
 - Resources are counted at the **start of your turn** from the board as it stands.
-- **Free blue:** from turn 2 on, you get 1 extra blue each turn.
+- There is **no free blue**. All blue comes from joins, so the landing turn should aim for at least one blue join.
 - Unspent resources are lost at end of turn.
 
 ## 7. Turn flow (turn 2 onwards)
-1. Gain resources (joins + 1 free blue).
+1. Gain resources (joined edges).
 2. Spend on actions and attacks, in any order.
 3. Unspent resources are discarded.
 4. Position all staged cards on the grid. Each must be **orthogonally adjacent** to an existing card (any rotation).
@@ -132,12 +133,14 @@ Perimeter cells: 20 (16 sides, 4 corners). So exactly 20 cards have a blank edge
 A full grid needs 36 of the 48 cards, so 12 can be lost before elimination.
 
 ## 12. Tuning levers (for playtesting)
-- Grid size (affects game length, about 30 turns at one card per turn)
-- Free blue amount
+- Grid size (solo simulation: about 12 turns to fill 6x6 with no free blue, about 10 with 1 free blue)
+- Free blue amount (currently 0; 1 per turn is a fallback)
+- Mulligan threshold (currently 2 blue-edge cards)
 - Deck colour balance and blank counts
 - Attack block sizes and costs
 
 ## 13. Open items
+- **Blue lock-out:** with no free blue, a player with no blue joins (for example after attacks damage them) cannot draw or stage. Decide whether this is intended, a loss, or recoverable (repair costs green only).
 - Deck balance simulator (join rates, resources per turn, game length)
 - Data model and tech stack
 - Multiplayer turn order and UI
