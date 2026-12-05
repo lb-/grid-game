@@ -22,7 +22,7 @@ export const MATCH_DEFAULTS = {
   // 'draw' | 'spare': grids are checked together at the end of every round, so
   // everyone gets the same number of turns. Ties are shared ('draw') or go to the
   // player with the most spare cards in hand + deck ('spare'), then shared.
-  finishRound: 'off',
+  finishRound: 'draw',
   // 'fixed': seat order is the setup order. 'fewestBlue': after the landing turn, the player
   // with the fewest blue joins goes first; ties are broken by a die roll each.
   turnOrder: 'fixed',

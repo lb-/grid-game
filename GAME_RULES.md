@@ -47,6 +47,7 @@ Browser game (JavaScript). Stack TBD. All numbers are starting values for playte
 2. Spend on actions and attacks, in any order.
 3. Unspent resources are discarded.
 4. Position all staged cards on the grid. Each must be **orthogonally adjacent** to an existing card (any rotation).
+5. **End of round** (after the last player's turn): check for a win (section 10).
 
 ## 8. Spending
 | Resource | Actions |
@@ -73,10 +74,11 @@ Browser game (JavaScript). Stack TBD. All numbers are starting values for playte
 4. Empty → miss.
 
 ## 10. Win and elimination
-- **Win:** you **start your turn** with all 36 cells filled by **undamaged** cards. A damaged card still occupies its cell but does not count, so it must be repaired first.
+- **Win (finish round):** at the **end of every round**, after every remaining player has taken their turn, check all grids together. A player whose 36 cells are all filled with **undamaged** cards wins. Everyone therefore gets the same number of turns. A damaged card still occupies its cell but does not count, so it must be repaired first.
+- **Tie:** if several players are full at the same end-of-round check, they **share the win**.
 - **Eliminated:** empty cells > (cards in hand + staged + deck). Checked at the start of your turn and after any attack that destroys a card.
 - Eliminated players stop playing and can no longer be targeted.
-- If several players qualify to win, the first to start a turn with a full grid wins.
+- A full grid does not stop play mid-round: remaining players still take their turn, and may attack to break the full grid before the check.
 
 ## 11. Initial deck (48 cards)
 Perimeter cells: 20 (16 sides, 4 corners). So exactly 20 cards have a blank edge: 16 with one blank and 4 with two blanks. Edge order is irrelevant, because cards can be rotated.
@@ -140,11 +142,11 @@ A full grid needs 36 of the 48 cards, so 12 can be lost before elimination.
 - Attack block sizes and costs
 - Repair cost (currently 2 green) and defence cost (currently 2 green)
 - Defence cap (currently 1 per card)
-- Simulation (2 players, bots): about 14-16 rounds to win, about 3-7 cards destroyed per game, first player wins about 60-66%
+- Simulation (2 players, bots): about 14-16 rounds to win, about 3-7 cards destroyed per game, first player wins about 51% with the finish-round rule
 
 ## 13. Open items
 - **Blue lock-out:** with no free blue, a player with no blue joins (for example after attacks damage them) cannot draw or stage. Decide whether this is intended, a loss, or recoverable (repair costs green only).
-- **First-player advantage** (about 60-66% in simulation): needs a fix
+- **First-player advantage:** the finish-round rule brings it to about 51/49 in simulation (60-66% without it). "Fewest landing blue joins goes first" was tested and overcorrects, so it is not used.
 - Move action is not yet simulated
 - Data model and tech stack
 - Multiplayer turn order and UI
