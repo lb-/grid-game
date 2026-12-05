@@ -1,0 +1,143 @@
+# Grid Card Game: Rules & Initial Deck (Draft v1)
+
+Browser game (JavaScript). Stack TBD. All numbers are starting values for playtesting.
+
+## 1. Components
+- **Deck:** 48 cards per player. Every player has an identical, separate copy.
+- **Card:** square with 4 edges. Each edge is **Blue**, **Green**, **Red** or **Blank**.
+  - 🟦 Blue = energy
+  - 🟩 Green = strategy / defence
+  - 🟥 Red = attack
+- **Board:** one 6x6 grid per player. Rows and columns are numbered 1-6.
+- **Players:** 2 for now; the design must allow more.
+
+## 2. Setup
+1. Each player shuffles their deck.
+2. Each player draws 6 cards. This is a one-off. There is no draw each turn.
+
+## 3. Landing turn (turn 1)
+- Place **3 cards** from your hand onto **outer-edge, non-corner** cells. They may touch each other.
+- No resources are produced or spent, and there is no free blue.
+- Joins between these cards feed turn 2.
+
+## 4. Card states
+`In deck → In hand → Staged → On grid (healthy / defended / damaged) → Destroyed`
+
+- **Staged:** chosen for placement this turn. Visible to opponents, but cannot be attacked or removed.
+- **Defended:** one or more defence tokens (no limit).
+- **Damaged:** flipped upside down. Produces nothing and cannot move.
+- **Destroyed:** removed from the game entirely (no discard pile).
+
+## 5. Rotation
+- When a card is placed, or moved, it can be put in **any rotation**.
+- Once on the grid it cannot be rotated except by moving it.
+
+## 6. Resources
+- Each **joined edge** gives 1 resource of that colour. A join is two orthogonally adjacent placed cards with matching, non-blank colours.
+- A card can take part in up to 4 joins.
+- Blank edges give nothing, and neither does blank-to-blank. Mismatched colours give nothing and have no penalty.
+- **Damaged cards produce nothing.**
+- Resources are counted at the **start of your turn** from the board as it stands.
+- **Free blue:** from turn 2 on, you get 1 extra blue each turn.
+- Unspent resources are lost at end of turn.
+
+## 7. Turn flow (turn 2 onwards)
+1. Gain resources (joins + 1 free blue).
+2. Spend on actions and attacks, in any order.
+3. Unspent resources are discarded.
+4. Position all staged cards on the grid. Each must be **orthogonally adjacent** to an existing card (any rotation).
+
+## 8. Spending
+| Resource | Actions |
+|---|---|
+| 🟦 Blue | Draw a card (only if deck non-empty) · Stage a card from hand · Move a card (+1 green) |
+| 🟩 Green | Repair a damaged card · Add a defence token to a placed card · Move a card (+1 blue) |
+| 🟥 Red | Attacks only |
+
+- Several cards can be staged per turn (1 blue each).
+- **Move:** costs 1 blue + 1 green. The card goes to an orthogonally adjacent square and may be re-rotated. Damaged cards cannot move.
+
+## 9. Attacks
+- **Red only.** There is no blue cost.
+- Each attack is separate: **declare the target opponent first, then pay and roll.**
+- A d6 value is the row or column.
+- **2 red:** roll 2 dice. One is X, the other is Y, giving one target cell.
+- **3 red:** roll 3 dice. Choose any two as X/Y in any combination, giving one target cell.
+- Only blocks of 2 or 3 red. Several attacks per turn are allowed, each with its own target.
+
+**Hit resolution** on the target's grid cell:
+1. Defence token present → remove one token.
+2. Else card healthy → becomes damaged.
+3. Else card damaged → destroyed.
+4. Empty → miss.
+
+## 10. Win and elimination
+- **Win:** you **start your turn** with all 36 cells filled. Damaged cards count.
+- **Eliminated:** empty cells > (cards in hand + staged + deck). Checked at the start of your turn and after any attack that destroys a card.
+- Eliminated players stop playing and can no longer be targeted.
+- If several players qualify to win, the first to start a turn with a full grid wins.
+
+## 11. Initial deck (48 cards)
+Perimeter cells: 20 (16 sides, 4 corners). So exactly 20 cards have a blank edge: 16 with one blank and 4 with two blanks. Edge order is irrelevant, because cards can be rotated.
+
+### No blanks (28)
+| Qty | Edges |
+|---|---|
+| 1 | 🟦🟦🟦🟦 |
+| 1 | 🟩🟩🟩🟩 |
+| 1 | 🟥🟥🟥🟥 |
+| 1 | 🟦🟦🟦🟩 |
+| 1 | 🟦🟦🟦🟥 |
+| 1 | 🟩🟩🟩🟦 |
+| 1 | 🟩🟩🟩🟥 |
+| 1 | 🟥🟥🟥🟦 |
+| 1 | 🟥🟥🟥🟩 |
+| 2 | 🟦🟦🟩🟩 |
+| 2 | 🟦🟦🟥🟥 |
+| 2 | 🟩🟩🟥🟥 |
+| 5 | 🟦🟦🟩🟥 |
+| 4 | 🟦🟩🟩🟥 |
+| 4 | 🟦🟩🟥🟥 |
+
+### One blank (16)
+| Qty | Edges |
+|---|---|
+| 2 | 🟦🟦🟦⬜ |
+| 2 | 🟩🟩🟩⬜ |
+| 2 | 🟥🟥🟥⬜ |
+| 4 | 🟦🟩🟥⬜ |
+| 1 | 🟦🟦🟩⬜ |
+| 1 | 🟦🟦🟥⬜ |
+| 1 | 🟩🟩🟦⬜ |
+| 1 | 🟩🟩🟥⬜ |
+| 1 | 🟥🟥🟦⬜ |
+| 1 | 🟥🟥🟩⬜ |
+
+### Two blanks (4)
+| Qty | Edges |
+|---|---|
+| 1 | 🟦🟩⬜⬜ |
+| 1 | 🟦🟥⬜⬜ |
+| 1 | 🟩🟥⬜⬜ |
+| 1 | 🟦🟦⬜⬜ |
+
+### Edge totals (192 edges)
+| Colour | Edges | Share |
+|---|---|---|
+| 🟦 Blue | 58 | 30% |
+| 🟩 Green | 55 | 29% |
+| 🟥 Red | 55 | 29% |
+| ⬜ Blank | 24 | 12% |
+
+A full grid needs 36 of the 48 cards, so 12 can be lost before elimination.
+
+## 12. Tuning levers (for playtesting)
+- Grid size (affects game length, about 30 turns at one card per turn)
+- Free blue amount
+- Deck colour balance and blank counts
+- Attack block sizes and costs
+
+## 13. Open items
+- Deck balance simulator (join rates, resources per turn, game length)
+- Data model and tech stack
+- Multiplayer turn order and UI
