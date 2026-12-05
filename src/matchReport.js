@@ -6,7 +6,7 @@ export function formatMatchReport(result) {
   const hits = g.damaged + g.destroyed + g.defenceRemoved;
   return [
     `Matches: ${games}  Seed: ${result.seed}  Players: ${config.players}  Attacks: ${config.attacks ? 'on' : 'off'}`,
-    `Grid ${config.gridSize}x${config.gridSize} | free blue ${config.freeBlue} | mulligan until ${config.minBlueCards}+ blue cards | max defence/card ${config.maxDefence} | repair cost ${config.repairCost} green | defence cost ${config.defenceCost} green | finish round ${config.finishRound} | turn order ${config.turnOrder} | jam ${config.jam ? `on (${config.jamCost} green, min value ${config.jamMinValue})` : 'off'} | salvage ${config.salvage ? `on (${config.salvageCost} blue)` : 'off'} | damaged cards ${config.damagedCountsAsFilled ? 'count' : 'do not count'} as filled`,
+    `Grid ${config.gridSize}x${config.gridSize} | free blue ${config.freeBlue} | mulligan until ${config.minBlueCards}+ blue cards | max defence/card ${config.maxDefence} | repair cost ${config.repairCost} green | defence cost ${config.defenceCost} green | finish round ${config.finishRound} | turn order ${config.turnOrder} | jam ${config.jam ? `on (${config.jamCost} green, colours ${config.jamColours})` : 'off'} | salvage ${config.salvage ? `on (${config.salvageCost} blue)` : 'off'} | damaged cards ${config.damagedCountsAsFilled ? 'count' : 'do not count'} as filled`,
     '',
     `Wins by seat (ties split): ${wins.map((w, i) => `P${i + 1} ${pct(w)}`).join('  ')}  Ties: ${pct(result.ties)}  Timeouts: ${pct(reasons.timeout)}`,
     ...(config.turnOrder === 'fewestBlue'

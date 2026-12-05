@@ -33,7 +33,8 @@ export const MATCH_DEFAULTS = {
   // their next turn. Bots jam only joins worth at least jamMinValue (blue joins count blueJoinWeight, others 1).
   jam: false,
   jamCost: 2, // green per jam
-  jamMinValue: 1.5,
+  jamColours: 'BG', // join colours that can be jammed (B, G, R)
+  jamMinValue: 0,
   attacks: true, // false = everyone just builds (baseline for comparison)
   maxRounds: 120,
 };
@@ -150,7 +151,9 @@ function listJoins(grid, blueWeight, jams) {
 
 function spendJams(player, target, green, cfg) {
   while (green >= cfg.jamCost) {
-    const best = listJoins(target.grid, cfg.blueJoinWeight, target.jams).sort((a, b) => b.value - a.value)[0];
+    const best = listJoins(target.grid, cfg.blueJoinWeight, target.jams)
+      .filter((j) => cfg.jamColours.includes(j.colour))
+      .sort((a, b) => b.value - a.value)[0];
     if (!best || best.value < cfg.jamMinValue) break;
     target.jams.add(best.key);
     player.stats.jams++;
