@@ -6,7 +6,7 @@ export function formatMatchReport(result) {
   const hits = g.damaged + g.destroyed + g.defenceRemoved;
   return [
     `Matches: ${games}  Seed: ${result.seed}  Players: ${config.players}  Attacks: ${config.attacks ? 'on' : 'off'}`,
-    `Grid ${config.gridSize}x${config.gridSize} | free blue ${config.freeBlue} | mulligan until ${config.minBlueCards}+ blue cards | max defence/card ${config.maxDefence}`,
+    `Grid ${config.gridSize}x${config.gridSize} | free blue ${config.freeBlue} | mulligan until ${config.minBlueCards}+ blue cards | max defence/card ${config.maxDefence} | damaged cards ${config.damagedCountsAsFilled ? 'count' : 'do not count'} as filled`,
     '',
     `Wins by seat: ${wins.map((w, i) => `P${i + 1} ${pct(w)}`).join('  ')}  Timeouts: ${pct(reasons.timeout)}`,
     `Ended by: full grid ${pct(reasons.fullGrid)}, elimination ${pct(reasons.eliminated)}`,

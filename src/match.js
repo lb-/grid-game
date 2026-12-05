@@ -15,6 +15,7 @@ export const MATCH_DEFAULTS = {
   ...DEFAULT_CONFIG,
   players: 2,
   maxDefence: 1, // defence tokens per card (Infinity = no limit)
+  damagedCountsAsFilled: false, // false = a damaged card does not count towards a full grid
   attacks: true, // false = everyone just builds (baseline for comparison)
   maxRounds: 120,
 };
@@ -44,8 +45,14 @@ function hitValue(grid, row, col, blueWeight) {
   return 4 + joinValue(grid, row, col, blueWeight) * 0.5;
 }
 
-function filled(grid) {
-  return grid.reduce((sum, line) => sum + line.filter(Boolean).length, 0);
+const occupied = (grid) => grid.reduce((sum, line) => sum + line.filter(Boolean).length, 0);
+
+// Cards that count towards the win condition.
+function progress(grid, cfg) {
+  return grid.reduce(
+    (sum, line) => sum + line.filter((card) => card && (cfg.damagedCountsAsFilled || !card.damaged)).length,
+    0,
+  );
 }
 
 function newPlayer(deckCards, cfg, rng) {
@@ -134,7 +141,7 @@ function spendGreen(player, green, cfg) {
 
 function spendBlue(player, blue, cfg, rng) {
   const total = cfg.gridSize * cfg.gridSize;
-  const needed = total - filled(player.grid);
+  const needed = total - occupied(player.grid);
   let staged = 0;
   for (let spent = 0; spent < blue && staged < needed; spent++) {
     if (player.hand.length - staged > 0) staged++;
@@ -149,7 +156,7 @@ function spendBlue(player, blue, cfg, rng) {
 }
 
 function cannotFinish(player, cfg) {
-  const empty = cfg.gridSize * cfg.gridSize - filled(player.grid);
+  const empty = cfg.gridSize * cfg.gridSize - occupied(player.grid);
   return empty > player.hand.length + player.deck.length;
 }
 
@@ -163,7 +170,7 @@ export function playMatch(deckCards, cfg, rng) {
       if (!player.alive) continue;
       const survivors = alive();
       if (survivors.length === 1) return { winner: players.indexOf(player), reason: 'lastStanding', round, players };
-      if (filled(player.grid) === total) return { winner: players.indexOf(player), reason: 'fullGrid', round, players };
+      if (progress(player.grid, cfg) === total) return { winner: players.indexOf(player), reason: 'fullGrid', round, players };
       if (cannotFinish(player, cfg)) {
         player.alive = false;
         if (alive().length === 1) return { winner: players.indexOf(alive()[0]), reason: 'eliminated', round, players };
@@ -176,7 +183,7 @@ export function playMatch(deckCards, cfg, rng) {
       if (cfg.attacks) {
         for (const dice of planAttackBlocks(res.R, 'auto')) {
           // Target whoever is closest to winning.
-          const target = opponents.filter((p) => p.alive).sort((a, b) => filled(b.grid) - filled(a.grid))[0];
+          const target = opponents.filter((p) => p.alive).sort((a, b) => progress(b.grid, cfg) - progress(a.grid, cfg))[0];
           if (!target) break;
           attack(player, target, dice, cfg, rng);
           if (cannotFinish(target, cfg)) target.alive = false;
