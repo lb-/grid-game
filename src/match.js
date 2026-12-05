@@ -14,6 +14,7 @@ import {
 export const MATCH_DEFAULTS = {
   ...DEFAULT_CONFIG,
   players: 2,
+  maxDefence: 1, // defence tokens per card (Infinity = no limit)
   attacks: true, // false = everyone just builds (baseline for comparison)
   maxRounds: 120,
 };
@@ -117,12 +118,14 @@ function spendGreen(player, green, cfg) {
   }
 
   // Then defence tokens, spread over the cards that matter most.
-  while (green > 0 && cells.length > 0) {
+  while (green > 0) {
     let best = null;
     for (const { row, col, card } of cells) {
+      if (card.defence >= cfg.maxDefence) continue;
       const value = (joinValue(grid, row, col, cfg.blueJoinWeight) + 1) / (1 + card.defence);
       if (!best || value > best.value) best = { card, value };
     }
+    if (!best) return; // every card is fully defended
     best.card.defence++;
     player.stats.defenceAdded++;
     green--;
