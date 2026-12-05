@@ -23,6 +23,9 @@ export const MATCH_DEFAULTS = {
   // everyone gets the same number of turns. Ties are shared ('draw') or go to the
   // player with the most spare cards in hand + deck ('spare'), then shared.
   finishRound: 'off',
+  // 'fixed': seat order is the setup order. 'fewestBlue': after the landing turn, the player
+  // with the fewest blue joins goes first; ties are broken by a die roll each.
+  turnOrder: 'fixed',
   attacks: true, // false = everyone just builds (baseline for comparison)
   maxRounds: 120,
 };
@@ -172,18 +175,29 @@ export function playMatch(deckCards, cfg, rng) {
   const players = Array.from({ length: cfg.players }, () => newPlayer(deckCards, cfg, rng));
   const alive = () => players.filter((p) => p.alive);
 
+  let orderTied = false;
+  if (cfg.turnOrder === 'fewestBlue') {
+    for (const p of players) {
+      p.landingBlue = countResources(p.grid).B;
+      p.dieRoll = rng(); // stands in for re-rolling dice until the tied players differ
+    }
+    const lowest = Math.min(...players.map((p) => p.landingBlue));
+    orderTied = players.filter((p) => p.landingBlue === lowest).length > 1;
+    players.sort((a, b) => a.landingBlue - b.landingBlue || a.dieRoll - b.dieRoll);
+  }
+
   for (let round = 2; round <= cfg.maxRounds; round++) {
     for (const player of players) {
       if (!player.alive) continue;
       const survivors = alive();
-      if (survivors.length === 1) return { winner: players.indexOf(player), reason: 'lastStanding', round, players };
+      if (survivors.length === 1) return { winner: players.indexOf(player), reason: 'lastStanding', round, players, orderTied };
       if (cfg.finishRound === 'off' && progress(player.grid, cfg) === total) {
         // Report the round the grid was completed in, to compare with finish-round modes.
-        return { winner: players.indexOf(player), reason: 'fullGrid', round: round - 1, players };
+        return { winner: players.indexOf(player), reason: 'fullGrid', round: round - 1, players, orderTied };
       }
       if (cannotFinish(player, cfg)) {
         player.alive = false;
-        if (alive().length === 1) return { winner: players.indexOf(alive()[0]), reason: 'eliminated', round, players };
+        if (alive().length === 1) return { winner: players.indexOf(alive()[0]), reason: 'eliminated', round, players, orderTied };
         continue;
       }
 
@@ -198,7 +212,7 @@ export function playMatch(deckCards, cfg, rng) {
           attack(player, target, dice, cfg, rng);
           if (cannotFinish(target, cfg)) target.alive = false;
         }
-        if (alive().length === 1) return { winner: players.indexOf(alive()[0]), reason: 'eliminated', round, players };
+        if (alive().length === 1) return { winner: players.indexOf(alive()[0]), reason: 'eliminated', round, players, orderTied };
         spendGreen(player, res.G, cfg);
       }
       spendBlue(player, res.B + cfg.freeBlue, cfg, rng);
@@ -211,13 +225,13 @@ export function playMatch(deckCards, cfg, rng) {
         const most = Math.max(...finishers.map(spare));
         finishers = finishers.filter((p) => spare(p) === most);
       }
-      if (finishers.length === 1) return { winner: players.indexOf(finishers[0]), reason: 'fullGrid', round, players };
+      if (finishers.length === 1) return { winner: players.indexOf(finishers[0]), reason: 'fullGrid', round, players, orderTied };
       if (finishers.length > 1) {
-        return { winner: null, tied: finishers.map((p) => players.indexOf(p)), reason: 'fullGrid', round, players };
+        return { winner: null, tied: finishers.map((p) => players.indexOf(p)), reason: 'fullGrid', round, players, orderTied };
       }
     }
   }
-  return { winner: null, reason: 'timeout', round: cfg.maxRounds, players };
+  return { winner: null, reason: 'timeout', round: cfg.maxRounds, players, orderTied };
 }
 
 export function simulateMatches({ games = 200, seed = 1, deck = buildDeck(), config = {} } = {}) {
@@ -226,12 +240,16 @@ export function simulateMatches({ games = 200, seed = 1, deck = buildDeck(), con
   const wins = Array(cfg.players).fill(0);
   const reasons = { fullGrid: 0, eliminated: 0, lastStanding: 0, timeout: 0 };
   let ties = 0;
+  let orderTies = 0;
+  const landingBlue = Array(cfg.players).fill(0);
   const rounds = [];
   const totals = { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0 };
 
   for (let g = 0; g < games; g++) {
     const result = playMatch(deck, cfg, rng);
     reasons[result.reason]++;
+    if (result.orderTied) orderTies++;
+    result.players.forEach((p, seat) => (landingBlue[seat] += p.landingBlue ?? 0));
     if (result.winner !== null) {
       wins[result.winner]++;
       rounds.push(result.round);
@@ -252,6 +270,8 @@ export function simulateMatches({ games = 200, seed = 1, deck = buildDeck(), con
     deck: describeDeck(deck),
     wins,
     ties,
+    orderTieRate: orderTies / games, // lowest landing blue was shared
+    landingBlue: landingBlue.map((v) => v / games),
     reasons,
     rounds: {
       mean: rounds.length ? rounds.reduce((a, b) => a + b, 0) / rounds.length : null,

@@ -6,9 +6,12 @@ export function formatMatchReport(result) {
   const hits = g.damaged + g.destroyed + g.defenceRemoved;
   return [
     `Matches: ${games}  Seed: ${result.seed}  Players: ${config.players}  Attacks: ${config.attacks ? 'on' : 'off'}`,
-    `Grid ${config.gridSize}x${config.gridSize} | free blue ${config.freeBlue} | mulligan until ${config.minBlueCards}+ blue cards | max defence/card ${config.maxDefence} | repair cost ${config.repairCost} green | defence cost ${config.defenceCost} green | finish round ${config.finishRound} | damaged cards ${config.damagedCountsAsFilled ? 'count' : 'do not count'} as filled`,
+    `Grid ${config.gridSize}x${config.gridSize} | free blue ${config.freeBlue} | mulligan until ${config.minBlueCards}+ blue cards | max defence/card ${config.maxDefence} | repair cost ${config.repairCost} green | defence cost ${config.defenceCost} green | finish round ${config.finishRound} | turn order ${config.turnOrder} | damaged cards ${config.damagedCountsAsFilled ? 'count' : 'do not count'} as filled`,
     '',
     `Wins by seat (ties split): ${wins.map((w, i) => `P${i + 1} ${pct(w)}`).join('  ')}  Ties: ${pct(result.ties)}  Timeouts: ${pct(reasons.timeout)}`,
+    ...(config.turnOrder === 'fewestBlue'
+      ? [`Order decided by dice in ${pct(result.orderTieRate * games)} of games. Avg landing blue joins by turn position: ${result.landingBlue.map((v, i) => `P${i + 1} ${fmt(v, 2)}`).join('  ')}`]
+      : []),
     `Ended by: full grid ${pct(reasons.fullGrid)}, elimination ${pct(reasons.eliminated)}`,
     `Winning round: mean ${fmt(rounds.mean)} | p10 ${rounds.p10} | median ${rounds.median} | p90 ${rounds.p90} | max ${rounds.max}`,
     '',

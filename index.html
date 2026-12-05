@@ -34,6 +34,9 @@
     <label>Finish round
       <select name="finishRound"><option>off</option><option>draw</option><option>spare</option></select>
     </label>
+    <label>Turn order
+      <select name="turnOrder"><option>fixed</option><option>fewestBlue</option></select>
+    </label>
     <label>Policy
       <select name="policy"><option>planner</option><option>greedy</option><option>random</option></select>
     </label>
@@ -63,6 +66,7 @@
           maxDefence: Number(data.get('maxDefence')),
           repairCost: Number(data.get('repairCost')),
           finishRound: data.get('finishRound'),
+          turnOrder: data.get('turnOrder'),
           defenceCost: Number(data.get('defenceCost')),
           damagedCountsAsFilled: data.get('damagedCounts') === 'yes',
         },
