@@ -16,6 +16,7 @@ export const MATCH_DEFAULTS = {
   players: 2,
   maxDefence: 1, // defence tokens per card (Infinity = no limit)
   damagedCountsAsFilled: false, // false = a damaged card does not count towards a full grid
+  repairCost: 1, // green per repair
   attacks: true, // false = everyone just builds (baseline for comparison)
   maxRounds: 120,
 };
@@ -118,10 +119,10 @@ function spendGreen(player, green, cfg) {
     .map((cell) => ({ ...cell, value: joinValue(grid, cell.row, cell.col, cfg.blueJoinWeight) }))
     .sort((a, b) => b.value - a.value);
   for (const { card } of damaged) {
-    if (green <= 0) return;
+    if (green < cfg.repairCost) break;
     card.damaged = false;
     player.stats.repairs++;
-    green--;
+    green -= cfg.repairCost;
   }
 
   // Then defence tokens, spread over the cards that matter most.
