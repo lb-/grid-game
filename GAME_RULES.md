@@ -1,9 +1,9 @@
-# Grid Card Game: Rules & Initial Deck (Draft v1)
+# Grid Card Game: Rules & Initial Deck (Draft v2)
 
 Browser game (JavaScript). Stack TBD. All numbers are starting values for playtesting.
 
 ## 1. Components
-- **Deck:** 54 cards per player. Every player has an identical, separate copy.
+- **Deck:** 54 cards per player (a multiple of six). Every player has an identical, separate copy. Special cards may be added later.
 - **Card:** square with 4 edges. Each edge is **Blue**, **Green**, **Red** or **Blank**.
   - 🟦 Blue = energy
   - 🟩 Green = strategy / defence
@@ -135,18 +135,20 @@ Perimeter cells: 20 (16 sides, 4 corners). So exactly 20 cards have a blank edge
 A full grid needs 36 of the 54 cards, so 18 can be lost before elimination.
 
 ## 12. Tuning levers (for playtesting)
-- Grid size (solo simulation: about 12 turns to fill 6x6 with no free blue, about 10 with 1 free blue)
+- Grid size (fixed at 6x6 so a d6 maps to rows and columns; solo simulation with the 54-card deck: about 12 turns to fill, median 11)
 - Free blue amount (currently 0; 1 per turn is a fallback)
 - Mulligan threshold (currently 2 blue-edge cards)
 - Deck colour balance and blank counts
 - Attack block sizes and costs
 - Repair cost (currently 2 green) and defence cost (currently 2 green)
 - Defence cap (currently 1 per card)
-- Simulation (2 players, bots): about 14-16 rounds to win, about 3-7 cards destroyed per game, first player wins about 51% with the finish-round rule
+- Deck size: 54 (multiple of six). Going from 48 to 54 cards made no meaningful difference to lock-outs, length or balance
+- Simulation (2 players, bots, 54-card deck, about 1,200 games): about 12-13 rounds to win (median 12), about 4 cards destroyed per game, about 70% of attacks hit a card, ~99% of games end by a full grid; first player wins about 49% and the second about 51% (within noise), ties under 1%
 
 ## 13. Open items
-- **Blue lock-out:** with no free blue, a player with no blue joins (for example after attacks damage them) cannot draw or stage. Decide whether this is intended, a loss, or recoverable (repair costs green only).
-- **First-player advantage:** the finish-round rule brings it to about 51/49 in simulation (60-66% without it). "Fewest landing blue joins goes first" was tested and overcorrects, so it is not used.
+- **Blue lock-out (accepted as part of the strategy):** a player with no blue joins (usually after attacks damage their blue cards) cannot draw or stage. In simulation about 1 in 10 players is locked out at some point, about 1 in 20 for 3+ turns in a row, and about 1 in 5 games has at least one lock-out. Recovery is by repairing blue-producing cards (2 green each). No extra rule is planned.
+- **First-player advantage:** the finish-round rule brings it to about 50/50 in simulation (60-66% without it). "Fewest landing blue joins goes first" was tested and overcorrects, so it is not used.
 - Move action is not yet simulated
+- Multi-player (3+) balance is untested; bot targeting skews the results
 - Data model and tech stack
 - Multiplayer turn order and UI
