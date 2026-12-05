@@ -18,6 +18,11 @@ export const MATCH_DEFAULTS = {
   damagedCountsAsFilled: false, // false = a damaged card does not count towards a full grid
   repairCost: 2, // green per repair
   defenceCost: 2, // green per defence token
+  // 'off': win by starting your own turn with a full grid (seat 1 gets there first).
+  // 'draw' | 'spare': grids are checked together at the end of every round, so
+  // everyone gets the same number of turns. Ties are shared ('draw') or go to the
+  // player with the most spare cards in hand + deck ('spare'), then shared.
+  finishRound: 'off',
   attacks: true, // false = everyone just builds (baseline for comparison)
   maxRounds: 120,
 };
@@ -172,7 +177,10 @@ export function playMatch(deckCards, cfg, rng) {
       if (!player.alive) continue;
       const survivors = alive();
       if (survivors.length === 1) return { winner: players.indexOf(player), reason: 'lastStanding', round, players };
-      if (progress(player.grid, cfg) === total) return { winner: players.indexOf(player), reason: 'fullGrid', round, players };
+      if (cfg.finishRound === 'off' && progress(player.grid, cfg) === total) {
+        // Report the round the grid was completed in, to compare with finish-round modes.
+        return { winner: players.indexOf(player), reason: 'fullGrid', round: round - 1, players };
+      }
       if (cannotFinish(player, cfg)) {
         player.alive = false;
         if (alive().length === 1) return { winner: players.indexOf(alive()[0]), reason: 'eliminated', round, players };
@@ -195,6 +203,19 @@ export function playMatch(deckCards, cfg, rng) {
       }
       spendBlue(player, res.B + cfg.freeBlue, cfg, rng);
     }
+
+    if (cfg.finishRound !== 'off') {
+      let finishers = alive().filter((p) => progress(p.grid, cfg) === total);
+      if (finishers.length > 1 && cfg.finishRound === 'spare') {
+        const spare = (p) => p.hand.length + p.deck.length;
+        const most = Math.max(...finishers.map(spare));
+        finishers = finishers.filter((p) => spare(p) === most);
+      }
+      if (finishers.length === 1) return { winner: players.indexOf(finishers[0]), reason: 'fullGrid', round, players };
+      if (finishers.length > 1) {
+        return { winner: null, tied: finishers.map((p) => players.indexOf(p)), reason: 'fullGrid', round, players };
+      }
+    }
   }
   return { winner: null, reason: 'timeout', round: cfg.maxRounds, players };
 }
@@ -204,6 +225,7 @@ export function simulateMatches({ games = 200, seed = 1, deck = buildDeck(), con
   const rng = createRng(seed);
   const wins = Array(cfg.players).fill(0);
   const reasons = { fullGrid: 0, eliminated: 0, lastStanding: 0, timeout: 0 };
+  let ties = 0;
   const rounds = [];
   const totals = { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0 };
 
@@ -212,6 +234,10 @@ export function simulateMatches({ games = 200, seed = 1, deck = buildDeck(), con
     reasons[result.reason]++;
     if (result.winner !== null) {
       wins[result.winner]++;
+      rounds.push(result.round);
+    } else if (result.tied) {
+      ties++;
+      for (const seat of result.tied) wins[seat] += 1 / result.tied.length;
       rounds.push(result.round);
     }
     for (const p of result.players) for (const key of Object.keys(totals)) totals[key] += p.stats[key];
@@ -225,6 +251,7 @@ export function simulateMatches({ games = 200, seed = 1, deck = buildDeck(), con
     seed,
     deck: describeDeck(deck),
     wins,
+    ties,
     reasons,
     rounds: {
       mean: rounds.length ? rounds.reduce((a, b) => a + b, 0) / rounds.length : null,
