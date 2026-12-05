@@ -31,7 +31,8 @@ export function emptyGrid(size) {
   return Array.from({ length: size }, () => Array(size).fill(null));
 }
 
-export function countResources(grid) {
+// jammed: optional Set of join keys `${row},${col},${1 for east | 2 for south}` that produce nothing.
+export function countResources(grid, jammed = null) {
   const size = grid.length;
   const res = { B: 0, G: 0, R: 0 };
   for (let r = 0; r < size; r++) {
@@ -41,8 +42,8 @@ export function countResources(grid) {
       // East and south neighbours only, so each join is counted once.
       const east = c + 1 < size && !grid[r][c + 1]?.damaged ? grid[r][c + 1] : null;
       const south = r + 1 < size && !grid[r + 1][c]?.damaged ? grid[r + 1][c] : null;
-      if (east && card.edges[1] !== '_' && card.edges[1] === east.edges[3]) res[card.edges[1]]++;
-      if (south && card.edges[2] !== '_' && card.edges[2] === south.edges[0]) res[south.edges[0]]++;
+      if (east && card.edges[1] !== '_' && card.edges[1] === east.edges[3] && !jammed?.has(`${r},${c},1`)) res[card.edges[1]]++;
+      if (south && card.edges[2] !== '_' && card.edges[2] === south.edges[0] && !jammed?.has(`${r},${c},2`)) res[south.edges[0]]++;
     }
   }
   return res;

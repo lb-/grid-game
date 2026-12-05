@@ -9,7 +9,7 @@ import {
 } from './simulator.js';
 
 // Multi-player match simulation with attacks, defence tokens and repair.
-// Not simulated yet: opponent-aware placement and moving to dodge attacks.
+// Not simulated yet: opponent-aware placement.
 
 export const MATCH_DEFAULTS = {
   ...DEFAULT_CONFIG,
@@ -26,11 +26,14 @@ export const MATCH_DEFAULTS = {
   // 'fixed': seat order is the setup order. 'fewestBlue': after the landing turn, the player
   // with the fewest blue joins goes first; ties are broken by a die roll each.
   turnOrder: 'fixed',
-  // Move action (1 blue + 1 green): bots move a healthy card to an adjacent empty cell, re-rotating it,
-  // only when that raises the weighted join score of the whole grid by at least moveMinGain.
-  moves: false,
-  moveGreen: 1, // green per move (0 = a move costs only 1 blue)
-  moveMinGain: 2,
+  // Blue action: pull one of your own destroyed cards back into your hand.
+  salvage: false,
+  salvageCost: 1, // blue per salvage
+  // Green action: jam one join on an opponent's grid, so it produces nothing at the start of
+  // their next turn. Bots jam only joins worth at least jamMinValue (blue joins count blueJoinWeight, others 1).
+  jam: false,
+  jamCost: 2, // green per jam
+  jamMinValue: 1.5,
   attacks: true, // false = everyone just builds (baseline for comparison)
   maxRounds: 120,
 };
@@ -78,9 +81,11 @@ function newPlayer(deckCards, cfg, rng) {
     hand: placement.hand,
     grid: placement.grid,
     alive: true,
+    destroyed: [],
+    jams: new Set(),
     lock: { turns: 0, streak: 0, longest: 0, lockedAtEnd: false },
     mulligans,
-    stats: { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0, moves: 0 },
+    stats: { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0, jams: 0, jamBlocked: 0, jamBlockedBlue: 0, salvaged: 0, draws: 0, staged: 0 },
   };
 }
 
@@ -118,71 +123,43 @@ function attack(attacker, target, dice, cfg, rng) {
     card.damaged = true;
     attacker.stats.damaged++;
   } else {
-    target.grid[best.row][best.col] = null; // destroyed cards leave the game
+    target.grid[best.row][best.col] = null;
+    target.destroyed.push(card); // gone from play, but can be salvaged with the blue action
     attacker.stats.destroyed++;
   }
 }
 
-// Weighted value of every join on the grid (damaged cards join nothing).
-function gridScore(grid, blueWeight) {
-  let score = 0;
+// Joins on a grid that currently produce a resource, as { key, value, colour }.
+function listJoins(grid, blueWeight, jams) {
+  const joins = [];
   for (let r = 0; r < grid.length; r++) {
     for (let c = 0; c < grid.length; c++) {
       const card = grid[r][c];
       if (!card || card.damaged) continue;
-      for (const d of [1, 2]) { // east and south only, so each join counts once
+      for (const d of [1, 2]) { // east and south only, so each join is listed once
         const n = grid[r + DIRS[d][0]]?.[c + DIRS[d][1]];
-        if (n && !n.damaged && card.edges[d] !== '_' && n.edges[(d + 2) % 4] === card.edges[d]) {
-          score += card.edges[d] === 'B' ? blueWeight : 1;
+        const key = `${r},${c},${d}`;
+        if (n && !n.damaged && card.edges[d] !== '_' && n.edges[(d + 2) % 4] === card.edges[d] && !jams.has(key)) {
+          joins.push({ key, colour: card.edges[d], value: card.edges[d] === 'B' ? blueWeight : 1 });
         }
       }
     }
   }
-  return score;
+  return joins;
 }
 
-function bestMove(grid, cfg) {
-  const base = gridScore(grid, cfg.blueJoinWeight);
-  let best = null;
-  for (let r = 0; r < grid.length; r++) {
-    for (let c = 0; c < grid.length; c++) {
-      const card = grid[r][c];
-      if (!card || card.damaged) continue;
-      for (const [dr, dc] of DIRS) {
-        const nr = r + dr;
-        const nc = c + dc;
-        if (grid[nr]?.[nc] !== null) continue; // must be an empty on-grid cell
-        for (let rot = 0; rot < 4; rot++) {
-          const edges = card.edges.map((_, i) => card.edges[(i + rot) % 4]);
-          grid[r][c] = null;
-          grid[nr][nc] = { ...card, edges };
-          const gain = gridScore(grid, cfg.blueJoinWeight) - base;
-          grid[nr][nc] = null;
-          grid[r][c] = card;
-          if (gain >= cfg.moveMinGain && (!best || gain > best.gain)) best = { r, c, nr, nc, edges, gain };
-        }
-      }
-    }
+function spendJams(player, target, green, cfg) {
+  while (green >= cfg.jamCost) {
+    const best = listJoins(target.grid, cfg.blueJoinWeight, target.jams).sort((a, b) => b.value - a.value)[0];
+    if (!best || best.value < cfg.jamMinValue) break;
+    target.jams.add(best.key);
+    player.stats.jams++;
+    green -= cfg.jamCost;
   }
-  return best;
+  return green;
 }
 
-// Spends 1 blue + 1 green per move. Returns what is left of each.
-function spendMoves(player, res, cfg) {
-  while (res.B >= 1 && res.G >= cfg.moveGreen) {
-    const move = bestMove(player.grid, cfg);
-    if (!move) break;
-    const card = player.grid[move.r][move.c];
-    player.grid[move.r][move.c] = null;
-    card.edges = move.edges;
-    player.grid[move.nr][move.nc] = card;
-    res.B--;
-    res.G -= cfg.moveGreen;
-    player.stats.moves++;
-  }
-}
-
-function spendGreen(player, res, cfg) {
+function spendGreen(player, res, cfg, jamTarget) {
   let green = res.G;
   const grid = player.grid;
   const listCells = () => {
@@ -190,7 +167,7 @@ function spendGreen(player, res, cfg) {
     grid.forEach((line, row) => line.forEach((card, col) => card && found.push({ row, col, card })));
     return found;
   };
-  let cells = listCells();
+  const cells = listCells();
 
   // Repair first, most valuable joins first.
   const damaged = cells
@@ -204,12 +181,7 @@ function spendGreen(player, res, cfg) {
     green -= cfg.repairCost;
   }
 
-  res.G = green;
-  if (cfg.moves) {
-    spendMoves(player, res, cfg);
-    green = res.G;
-    cells = listCells();
-  }
+  if (cfg.jam && jamTarget) green = spendJams(player, jamTarget, green, cfg);
 
   // Then defence tokens, spread over the cards that matter most.
   while (green >= cfg.defenceCost) {
@@ -231,9 +203,20 @@ function spendBlue(player, blue, cfg, rng) {
   const needed = total - occupied(player.grid);
   let staged = 0;
   for (let spent = 0; spent < blue && staged < needed; spent++) {
-    if (player.hand.length - staged > 0) staged++;
-    else if (player.deck.length > 0 && player.hand.length < needed) player.hand.push(player.deck.pop());
-    else break;
+    if (player.hand.length - staged > 0) {
+      staged++;
+      player.stats.staged++;
+    } else if (cfg.salvage && player.destroyed.length > 0 && player.hand.length < needed && blue - spent >= cfg.salvageCost) {
+      // Take back the card with the most blue edges.
+      const blueEdges = (card) => card.edges.filter((e) => e === 'B').length;
+      player.destroyed.sort((a, b) => blueEdges(a) - blueEdges(b));
+      player.hand.push(player.destroyed.pop());
+      player.stats.salvaged++;
+      spent += cfg.salvageCost - 1;
+    } else if (player.deck.length > 0 && player.hand.length < needed) {
+      player.hand.push(player.deck.pop());
+      player.stats.draws++;
+    } else break;
   }
   if (staged > 0) {
     const { grid, hand } = planPlacements(player.grid, player.hand, staged, false, cfg, rng);
@@ -278,7 +261,13 @@ export function playMatch(deckCards, cfg, rng) {
         continue;
       }
 
-      const res = countResources(player.grid);
+      const res = countResources(player.grid, player.jams);
+      if (player.jams.size) {
+        const free = countResources(player.grid);
+        player.stats.jamBlocked += free.B + free.G + free.R - res.B - res.G - res.R;
+        player.stats.jamBlockedBlue += free.B - res.B;
+        player.jams = new Set(); // a jam lasts one turn
+      }
       const lock = player.lock;
       if (res.B + cfg.freeBlue === 0) {
         lock.turns++;
@@ -295,7 +284,7 @@ export function playMatch(deckCards, cfg, rng) {
           if (cannotFinish(target, cfg)) target.alive = false;
         }
         if (alive().length === 1) return { winner: players.indexOf(alive()[0]), reason: 'eliminated', round, players, orderTied };
-        spendGreen(player, res, cfg);
+        spendGreen(player, res, cfg, opponents.filter((p) => p.alive).sort((a, b) => progress(b.grid, cfg) - progress(a.grid, cfg))[0]);
       }
       spendBlue(player, Math.max(0, res.B) + cfg.freeBlue, cfg, rng);
     }
@@ -326,7 +315,7 @@ export function simulateMatches({ games = 200, seed = 1, deck = buildDeck(), con
   const landingBlue = Array(cfg.players).fill(0);
   const rounds = [];
   const lockStats = { playerTurns: 0, lockedTurns: 0, playersEver: 0, players3Plus: 0, playersLockedAtEnd: 0, winnersEver: 0, players: 0, gamesAny: 0 };
-  const totals = { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0, moves: 0 };
+  const totals = { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0, jams: 0, jamBlocked: 0, jamBlockedBlue: 0, salvaged: 0, draws: 0, staged: 0 };
 
   for (let g = 0; g < games; g++) {
     const result = playMatch(deck, cfg, rng);
