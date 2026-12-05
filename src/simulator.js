@@ -17,6 +17,9 @@ export const DEFAULT_CONFIG = {
   blueJoinWeight: 1.5, // players favour blue joins: blue funds drawing and staging
   beamWidth: 8,
   branch: 8,
+  // The landing turn has nothing to join at first, so it needs a much wider search.
+  landingBeamWidth: 60,
+  landingBranch: 200,
 };
 
 // Edge order is N, E, S, W.
@@ -135,8 +138,8 @@ function planPlacements(grid, hand, count, landing, cfg, rng) {
     return state;
   }
 
-  const width = cfg.policy === 'greedy' ? 1 : cfg.beamWidth;
-  const branch = cfg.policy === 'greedy' ? 1 : cfg.branch;
+  const width = cfg.policy === 'greedy' ? 1 : landing ? cfg.landingBeamWidth : cfg.beamWidth;
+  const branch = cfg.policy === 'greedy' ? 1 : landing ? cfg.landingBranch : cfg.branch;
   let beam = [{ grid, hand, score: 0 }];
   for (let i = 0; i < count; i++) {
     const next = new Map();
