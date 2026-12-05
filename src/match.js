@@ -17,7 +17,7 @@ export const MATCH_DEFAULTS = {
   maxDefence: 1, // defence tokens per card (Infinity = no limit)
   damagedCountsAsFilled: false, // false = a damaged card does not count towards a full grid
   repairCost: 2, // green per repair
-  defenceCost: 1, // green per defence token
+  defenceCost: 2, // green per defence token
   attacks: true, // false = everyone just builds (baseline for comparison)
   maxRounds: 120,
 };

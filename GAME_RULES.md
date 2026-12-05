@@ -52,7 +52,7 @@ Browser game (JavaScript). Stack TBD. All numbers are starting values for playte
 | Resource | Actions |
 |---|---|
 | 🟦 Blue | Draw a card (only if deck non-empty) · Stage a card from hand · Move a card (+1 green) |
-| 🟩 Green | Repair a damaged card (**2 green**) · Add a defence token to a placed card · Move a card (+1 blue) |
+| 🟩 Green | Repair a damaged card (**2 green**) · Add a defence token to a placed card (**2 green**) · Move a card (+1 blue) |
 | 🟥 Red | Attacks only |
 
 - Several cards can be staged per turn (1 blue each).
@@ -73,7 +73,7 @@ Browser game (JavaScript). Stack TBD. All numbers are starting values for playte
 4. Empty → miss.
 
 ## 10. Win and elimination
-- **Win:** you **start your turn** with all 36 cells filled. Damaged cards count.
+- **Win:** you **start your turn** with all 36 cells filled by **undamaged** cards. A damaged card still occupies its cell but does not count, so it must be repaired first.
 - **Eliminated:** empty cells > (cards in hand + staged + deck). Checked at the start of your turn and after any attack that destroys a card.
 - Eliminated players stop playing and can no longer be targeted.
 - If several players qualify to win, the first to start a turn with a full grid wins.
@@ -138,9 +138,13 @@ A full grid needs 36 of the 48 cards, so 12 can be lost before elimination.
 - Mulligan threshold (currently 2 blue-edge cards)
 - Deck colour balance and blank counts
 - Attack block sizes and costs
+- Repair cost (currently 2 green) and defence cost (currently 2 green)
+- Defence cap (currently 1 per card)
+- Simulation (2 players, bots): about 14-16 rounds to win, about 3-7 cards destroyed per game, first player wins about 60-66%
 
 ## 13. Open items
 - **Blue lock-out:** with no free blue, a player with no blue joins (for example after attacks damage them) cannot draw or stage. Decide whether this is intended, a loss, or recoverable (repair costs green only).
-- Deck balance simulator (join rates, resources per turn, game length)
+- **First-player advantage** (about 60-66% in simulation): needs a fix
+- Move action is not yet simulated
 - Data model and tech stack
 - Multiplayer turn order and UI
