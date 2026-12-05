@@ -18,6 +18,7 @@ export function formatMatchReport(result) {
     `Per game (all players): attacks ${fmt(g.attacks)}, misses ${fmt(g.misses)}, ` +
       `defence removed ${fmt(g.defenceRemoved)}, cards damaged ${fmt(g.damaged)}, cards destroyed ${fmt(g.destroyed)}`,
     `Hit rate: ${fmt(g.attacks ? (hits / g.attacks) * 100 : 0)}% of attacks hit a card`,
+    `Blue lock-out (turn with 0 blue joins): ${pct(result.lockStats.playersEver * games / result.lockStats.players)} of players ever, ${pct(result.lockStats.players3Plus * games / result.lockStats.players)} for 3+ turns in a row, ${pct(result.lockStats.playersLockedAtEnd * games / result.lockStats.players)} locked when game ended; ${pct(result.lockStats.gamesAny)} of games affected; ${fmt(result.lockStats.lockedTurns / result.lockStats.players, 2)} locked turns per player`,
     `Defence tokens added ${fmt(g.defenceAdded)}, repairs ${fmt(g.repairs)}`,
   ].join('\n');
 }

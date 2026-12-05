@@ -73,6 +73,7 @@ function newPlayer(deckCards, cfg, rng) {
     hand: placement.hand,
     grid: placement.grid,
     alive: true,
+    lock: { turns: 0, streak: 0, longest: 0, lockedAtEnd: false },
     mulligans,
     stats: { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0 },
   };
@@ -202,6 +203,11 @@ export function playMatch(deckCards, cfg, rng) {
       }
 
       const res = countResources(player.grid);
+      const lock = player.lock;
+      if (res.B + cfg.freeBlue === 0) {
+        lock.turns++;
+        lock.longest = Math.max(lock.longest, ++lock.streak);
+      } else lock.streak = 0;
       const opponents = alive().filter((p) => p !== player);
 
       if (cfg.attacks) {
@@ -243,6 +249,7 @@ export function simulateMatches({ games = 200, seed = 1, deck = buildDeck(), con
   let orderTies = 0;
   const landingBlue = Array(cfg.players).fill(0);
   const rounds = [];
+  const lockStats = { playerTurns: 0, lockedTurns: 0, playersEver: 0, players3Plus: 0, playersLockedAtEnd: 0, winnersEver: 0, players: 0, gamesAny: 0 };
   const totals = { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0 };
 
   for (let g = 0; g < games; g++) {
@@ -258,6 +265,17 @@ export function simulateMatches({ games = 200, seed = 1, deck = buildDeck(), con
       for (const seat of result.tied) wins[seat] += 1 / result.tied.length;
       rounds.push(result.round);
     }
+    let any = false;
+    result.players.forEach((p, seat) => {
+      const l = p.lock;
+      lockStats.players++;
+      lockStats.lockedTurns += l.turns;
+      if (l.turns > 0) { lockStats.playersEver++; any = true; }
+      if (l.longest >= 3) lockStats.players3Plus++;
+      if (l.streak > 0) lockStats.playersLockedAtEnd++;
+      if (l.turns > 0 && result.winner === seat) lockStats.winnersEver++;
+    });
+    if (any) lockStats.gamesAny++;
     for (const p of result.players) for (const key of Object.keys(totals)) totals[key] += p.stats[key];
   }
 
@@ -273,6 +291,7 @@ export function simulateMatches({ games = 200, seed = 1, deck = buildDeck(), con
     orderTieRate: orderTies / games, // lowest landing blue was shared
     landingBlue: landingBlue.map((v) => v / games),
     reasons,
+    lockStats,
     rounds: {
       mean: rounds.length ? rounds.reduce((a, b) => a + b, 0) / rounds.length : null,
       p10: pick(0.1),
