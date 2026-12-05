@@ -9,7 +9,7 @@ import {
 } from './simulator.js';
 
 // Multi-player match simulation with attacks, defence tokens and repair.
-// Not simulated yet: the move action, and opponent-aware placement.
+// Not simulated yet: opponent-aware placement and moving to dodge attacks.
 
 export const MATCH_DEFAULTS = {
   ...DEFAULT_CONFIG,
@@ -26,6 +26,10 @@ export const MATCH_DEFAULTS = {
   // 'fixed': seat order is the setup order. 'fewestBlue': after the landing turn, the player
   // with the fewest blue joins goes first; ties are broken by a die roll each.
   turnOrder: 'fixed',
+  // Move action (1 blue + 1 green): bots move a healthy card to an adjacent empty cell, re-rotating it,
+  // only when that raises the weighted join score of the whole grid by at least moveMinGain.
+  moves: false,
+  moveMinGain: 2,
   attacks: true, // false = everyone just builds (baseline for comparison)
   maxRounds: 120,
 };
@@ -75,7 +79,7 @@ function newPlayer(deckCards, cfg, rng) {
     alive: true,
     lock: { turns: 0, streak: 0, longest: 0, lockedAtEnd: false },
     mulligans,
-    stats: { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0 },
+    stats: { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0, moves: 0 },
   };
 }
 
@@ -118,10 +122,74 @@ function attack(attacker, target, dice, cfg, rng) {
   }
 }
 
-function spendGreen(player, green, cfg) {
+// Weighted value of every join on the grid (damaged cards join nothing).
+function gridScore(grid, blueWeight) {
+  let score = 0;
+  for (let r = 0; r < grid.length; r++) {
+    for (let c = 0; c < grid.length; c++) {
+      const card = grid[r][c];
+      if (!card || card.damaged) continue;
+      for (const d of [1, 2]) { // east and south only, so each join counts once
+        const n = grid[r + DIRS[d][0]]?.[c + DIRS[d][1]];
+        if (n && !n.damaged && card.edges[d] !== '_' && n.edges[(d + 2) % 4] === card.edges[d]) {
+          score += card.edges[d] === 'B' ? blueWeight : 1;
+        }
+      }
+    }
+  }
+  return score;
+}
+
+function bestMove(grid, cfg) {
+  const base = gridScore(grid, cfg.blueJoinWeight);
+  let best = null;
+  for (let r = 0; r < grid.length; r++) {
+    for (let c = 0; c < grid.length; c++) {
+      const card = grid[r][c];
+      if (!card || card.damaged) continue;
+      for (const [dr, dc] of DIRS) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (grid[nr]?.[nc] !== null) continue; // must be an empty on-grid cell
+        for (let rot = 0; rot < 4; rot++) {
+          const edges = card.edges.map((_, i) => card.edges[(i + rot) % 4]);
+          grid[r][c] = null;
+          grid[nr][nc] = { ...card, edges };
+          const gain = gridScore(grid, cfg.blueJoinWeight) - base;
+          grid[nr][nc] = null;
+          grid[r][c] = card;
+          if (gain >= cfg.moveMinGain && (!best || gain > best.gain)) best = { r, c, nr, nc, edges, gain };
+        }
+      }
+    }
+  }
+  return best;
+}
+
+// Spends 1 blue + 1 green per move. Returns what is left of each.
+function spendMoves(player, res, cfg) {
+  while (res.B >= 1 && res.G >= 1) {
+    const move = bestMove(player.grid, cfg);
+    if (!move) break;
+    const card = player.grid[move.r][move.c];
+    player.grid[move.r][move.c] = null;
+    card.edges = move.edges;
+    player.grid[move.nr][move.nc] = card;
+    res.B--;
+    res.G--;
+    player.stats.moves++;
+  }
+}
+
+function spendGreen(player, res, cfg) {
+  let green = res.G;
   const grid = player.grid;
-  const cells = [];
-  grid.forEach((line, row) => line.forEach((card, col) => card && cells.push({ row, col, card })));
+  const listCells = () => {
+    const found = [];
+    grid.forEach((line, row) => line.forEach((card, col) => card && found.push({ row, col, card })));
+    return found;
+  };
+  let cells = listCells();
 
   // Repair first, most valuable joins first.
   const damaged = cells
@@ -133,6 +201,13 @@ function spendGreen(player, green, cfg) {
     card.damaged = false;
     player.stats.repairs++;
     green -= cfg.repairCost;
+  }
+
+  res.G = green;
+  if (cfg.moves) {
+    spendMoves(player, res, cfg);
+    green = res.G;
+    cells = listCells();
   }
 
   // Then defence tokens, spread over the cards that matter most.
@@ -219,9 +294,9 @@ export function playMatch(deckCards, cfg, rng) {
           if (cannotFinish(target, cfg)) target.alive = false;
         }
         if (alive().length === 1) return { winner: players.indexOf(alive()[0]), reason: 'eliminated', round, players, orderTied };
-        spendGreen(player, res.G, cfg);
+        spendGreen(player, res, cfg);
       }
-      spendBlue(player, res.B + cfg.freeBlue, cfg, rng);
+      spendBlue(player, Math.max(0, res.B) + cfg.freeBlue, cfg, rng);
     }
 
     if (cfg.finishRound !== 'off') {
@@ -250,7 +325,7 @@ export function simulateMatches({ games = 200, seed = 1, deck = buildDeck(), con
   const landingBlue = Array(cfg.players).fill(0);
   const rounds = [];
   const lockStats = { playerTurns: 0, lockedTurns: 0, playersEver: 0, players3Plus: 0, playersLockedAtEnd: 0, winnersEver: 0, players: 0, gamesAny: 0 };
-  const totals = { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0 };
+  const totals = { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0, moves: 0 };
 
   for (let g = 0; g < games; g++) {
     const result = playMatch(deck, cfg, rng);
@@ -294,6 +369,7 @@ export function simulateMatches({ games = 200, seed = 1, deck = buildDeck(), con
     lockStats,
     rounds: {
       mean: rounds.length ? rounds.reduce((a, b) => a + b, 0) / rounds.length : null,
+      sd: rounds.length ? Math.sqrt(rounds.reduce((a, b) => a + (b - rounds.reduce((x, y) => x + y, 0) / rounds.length) ** 2, 0) / rounds.length) : null,
       p10: pick(0.1),
       median: pick(0.5),
       p90: pick(0.9),
