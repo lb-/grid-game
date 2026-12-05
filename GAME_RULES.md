@@ -3,7 +3,7 @@
 Browser game (JavaScript). Stack TBD. All numbers are starting values for playtesting.
 
 ## 1. Components
-- **Deck:** 48 cards per player. Every player has an identical, separate copy.
+- **Deck:** 54 cards per player. Every player has an identical, separate copy.
 - **Card:** square with 4 edges. Each edge is **Blue**, **Green**, **Red** or **Blank**.
   - 🟦 Blue = energy
   - 🟩 Green = strategy / defence
@@ -80,10 +80,10 @@ Browser game (JavaScript). Stack TBD. All numbers are starting values for playte
 - Eliminated players stop playing and can no longer be targeted.
 - A full grid does not stop play mid-round: remaining players still take their turn, and may attack to break the full grid before the check.
 
-## 11. Initial deck (48 cards)
+## 11. Initial deck (54 cards)
 Perimeter cells: 20 (16 sides, 4 corners). So exactly 20 cards have a blank edge: 16 with one blank and 4 with two blanks. Edge order is irrelevant, because cards can be rotated.
 
-### No blanks (28)
+### No blanks (32)
 | Qty | Edges |
 |---|---|
 | 1 | 🟦🟦🟦🟦 |
@@ -95,12 +95,12 @@ Perimeter cells: 20 (16 sides, 4 corners). So exactly 20 cards have a blank edge
 | 1 | 🟩🟩🟩🟥 |
 | 1 | 🟥🟥🟥🟦 |
 | 1 | 🟥🟥🟥🟩 |
-| 2 | 🟦🟦🟩🟩 |
-| 2 | 🟦🟦🟥🟥 |
-| 2 | 🟩🟩🟥🟥 |
-| 5 | 🟦🟦🟩🟥 |
+| 4 | 🟦🟦🟩🟩 |
+| 3 | 🟦🟦🟥🟥 |
+| 3 | 🟩🟩🟥🟥 |
+| 6 | 🟦🟦🟩🟥 |
 | 4 | 🟦🟩🟩🟥 |
-| 4 | 🟦🟩🟥🟥 |
+| 5 | 🟦🟩🟥🟥 |
 
 ### One blank (16)
 | Qty | Edges |
@@ -124,15 +124,15 @@ Perimeter cells: 20 (16 sides, 4 corners). So exactly 20 cards have a blank edge
 | 1 | 🟩🟥⬜⬜ |
 | 1 | 🟦🟦⬜⬜ |
 
-### Edge totals (192 edges)
+### Edge totals (216 edges)
 | Colour | Edges | Share |
 |---|---|---|
-| 🟦 Blue | 58 | 30% |
-| 🟩 Green | 55 | 29% |
-| 🟥 Red | 55 | 29% |
-| ⬜ Blank | 24 | 12% |
+| 🟦 Blue | 67 | 31% |
+| 🟩 Green | 63 | 29% |
+| 🟥 Red | 62 | 29% |
+| ⬜ Blank | 24 | 11% |
 
-A full grid needs 36 of the 48 cards, so 12 can be lost before elimination.
+A full grid needs 36 of the 54 cards, so 18 can be lost before elimination.
 
 ## 12. Tuning levers (for playtesting)
 - Grid size (solo simulation: about 12 turns to fill 6x6 with no free blue, about 10 with 1 free blue)

@@ -4,11 +4,11 @@ export const EMOJI = { B: '🟦', G: '🟩', R: '🟥', _: '⬜' };
 
 // [quantity, edges]
 export const DECK_SPEC = [
-  // No blanks (28)
+  // No blanks (32)
   [1, 'BBBB'], [1, 'GGGG'], [1, 'RRRR'],
   [1, 'BBBG'], [1, 'BBBR'], [1, 'GGGB'], [1, 'GGGR'], [1, 'RRRB'], [1, 'RRRG'],
-  [2, 'BBGG'], [2, 'BBRR'], [2, 'GGRR'],
-  [5, 'BBGR'], [4, 'BGGR'], [4, 'BGRR'],
+  [4, 'BBGG'], [3, 'BBRR'], [3, 'GGRR'],
+  [6, 'BBGR'], [4, 'BGGR'], [5, 'BGRR'],
   // One blank (16)
   [2, 'BBB_'], [2, 'GGG_'], [2, 'RRR_'],
   [4, 'BGR_'],
