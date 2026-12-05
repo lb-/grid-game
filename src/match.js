@@ -1,0 +1,226 @@
+import { buildDeck, describeDeck } from './deck.js';
+import { createRng } from './rng.js';
+import {
+  DEFAULT_CONFIG,
+  countResources,
+  dealOpeningHand,
+  emptyGrid,
+  planPlacements,
+} from './simulator.js';
+
+// Multi-player match simulation with attacks, defence tokens and repair.
+// Not simulated yet: the move action, and opponent-aware placement.
+
+export const MATCH_DEFAULTS = {
+  ...DEFAULT_CONFIG,
+  players: 2,
+  attacks: true, // false = everyone just builds (baseline for comparison)
+  maxRounds: 120,
+};
+
+const DIRS = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+
+// Value of the joins a card takes part in, as if it were undamaged and working.
+function joinValue(grid, row, col, blueWeight) {
+  const card = grid[row][col];
+  let value = 0;
+  for (let d = 0; d < 4; d++) {
+    const neighbour = grid[row + DIRS[d][0]]?.[col + DIRS[d][1]];
+    const edge = card.edges[d];
+    if (neighbour && !neighbour.damaged && edge !== '_' && neighbour.edges[(d + 2) % 4] === edge) {
+      value += edge === 'B' ? blueWeight : 1;
+    }
+  }
+  return value;
+}
+
+// How good an attacker thinks hitting a cell is (open information).
+function hitValue(grid, row, col, blueWeight) {
+  const card = grid[row][col];
+  if (!card) return 0;
+  if (card.defence > 0) return 0.5;
+  if (!card.damaged) return 1 + joinValue(grid, row, col, blueWeight);
+  return 4 + joinValue(grid, row, col, blueWeight) * 0.5;
+}
+
+function filled(grid) {
+  return grid.reduce((sum, line) => sum + line.filter(Boolean).length, 0);
+}
+
+function newPlayer(deckCards, cfg, rng) {
+  const { deck, hand, mulligans } = dealOpeningHand(deckCards, cfg, rng);
+  const placement = planPlacements(emptyGrid(cfg.gridSize), hand, cfg.landingCards, true, cfg, rng);
+  return {
+    deck,
+    hand: placement.hand,
+    grid: placement.grid,
+    alive: true,
+    mulligans,
+    stats: { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0 },
+  };
+}
+
+function planAttackBlocks(red, mode) {
+  const blocks = [];
+  while (red >= 2) {
+    const dice = mode === 'auto' && red % 2 === 1 ? 3 : 2;
+    blocks.push(dice);
+    red -= dice;
+  }
+  return blocks;
+}
+
+function attack(attacker, target, dice, cfg, rng) {
+  const rolls = Array.from({ length: dice }, () => 1 + Math.floor(rng() * 6));
+  let best = null;
+  for (let i = 0; i < dice; i++) {
+    for (let j = 0; j < dice; j++) {
+      if (i === j) continue;
+      const row = rolls[i] - 1;
+      const col = rolls[j] - 1;
+      if (row >= cfg.gridSize || col >= cfg.gridSize) continue;
+      const value = hitValue(target.grid, row, col, cfg.blueJoinWeight) + rng() * 0.001;
+      if (!best || value > best.value) best = { row, col, value };
+    }
+  }
+  attacker.stats.attacks++;
+  const card = best && target.grid[best.row][best.col];
+  if (!card) {
+    attacker.stats.misses++;
+  } else if (card.defence > 0) {
+    card.defence--;
+    attacker.stats.defenceRemoved++;
+  } else if (!card.damaged) {
+    card.damaged = true;
+    attacker.stats.damaged++;
+  } else {
+    target.grid[best.row][best.col] = null; // destroyed cards leave the game
+    attacker.stats.destroyed++;
+  }
+}
+
+function spendGreen(player, green, cfg) {
+  const grid = player.grid;
+  const cells = [];
+  grid.forEach((line, row) => line.forEach((card, col) => card && cells.push({ row, col, card })));
+
+  // Repair first, most valuable joins first.
+  const damaged = cells
+    .filter(({ card }) => card.damaged)
+    .map((cell) => ({ ...cell, value: joinValue(grid, cell.row, cell.col, cfg.blueJoinWeight) }))
+    .sort((a, b) => b.value - a.value);
+  for (const { card } of damaged) {
+    if (green <= 0) return;
+    card.damaged = false;
+    player.stats.repairs++;
+    green--;
+  }
+
+  // Then defence tokens, spread over the cards that matter most.
+  while (green > 0 && cells.length > 0) {
+    let best = null;
+    for (const { row, col, card } of cells) {
+      const value = (joinValue(grid, row, col, cfg.blueJoinWeight) + 1) / (1 + card.defence);
+      if (!best || value > best.value) best = { card, value };
+    }
+    best.card.defence++;
+    player.stats.defenceAdded++;
+    green--;
+  }
+}
+
+function spendBlue(player, blue, cfg, rng) {
+  const total = cfg.gridSize * cfg.gridSize;
+  const needed = total - filled(player.grid);
+  let staged = 0;
+  for (let spent = 0; spent < blue && staged < needed; spent++) {
+    if (player.hand.length - staged > 0) staged++;
+    else if (player.deck.length > 0 && player.hand.length < needed) player.hand.push(player.deck.pop());
+    else break;
+  }
+  if (staged > 0) {
+    const { grid, hand } = planPlacements(player.grid, player.hand, staged, false, cfg, rng);
+    player.grid = grid;
+    player.hand = hand;
+  }
+}
+
+function cannotFinish(player, cfg) {
+  const empty = cfg.gridSize * cfg.gridSize - filled(player.grid);
+  return empty > player.hand.length + player.deck.length;
+}
+
+export function playMatch(deckCards, cfg, rng) {
+  const total = cfg.gridSize * cfg.gridSize;
+  const players = Array.from({ length: cfg.players }, () => newPlayer(deckCards, cfg, rng));
+  const alive = () => players.filter((p) => p.alive);
+
+  for (let round = 2; round <= cfg.maxRounds; round++) {
+    for (const player of players) {
+      if (!player.alive) continue;
+      const survivors = alive();
+      if (survivors.length === 1) return { winner: players.indexOf(player), reason: 'lastStanding', round, players };
+      if (filled(player.grid) === total) return { winner: players.indexOf(player), reason: 'fullGrid', round, players };
+      if (cannotFinish(player, cfg)) {
+        player.alive = false;
+        if (alive().length === 1) return { winner: players.indexOf(alive()[0]), reason: 'eliminated', round, players };
+        continue;
+      }
+
+      const res = countResources(player.grid);
+      const opponents = alive().filter((p) => p !== player);
+
+      if (cfg.attacks) {
+        for (const dice of planAttackBlocks(res.R, 'auto')) {
+          // Target whoever is closest to winning.
+          const target = opponents.filter((p) => p.alive).sort((a, b) => filled(b.grid) - filled(a.grid))[0];
+          if (!target) break;
+          attack(player, target, dice, cfg, rng);
+          if (cannotFinish(target, cfg)) target.alive = false;
+        }
+        if (alive().length === 1) return { winner: players.indexOf(alive()[0]), reason: 'eliminated', round, players };
+        spendGreen(player, res.G, cfg);
+      }
+      spendBlue(player, res.B + cfg.freeBlue, cfg, rng);
+    }
+  }
+  return { winner: null, reason: 'timeout', round: cfg.maxRounds, players };
+}
+
+export function simulateMatches({ games = 200, seed = 1, deck = buildDeck(), config = {} } = {}) {
+  const cfg = { ...MATCH_DEFAULTS, ...config };
+  const rng = createRng(seed);
+  const wins = Array(cfg.players).fill(0);
+  const reasons = { fullGrid: 0, eliminated: 0, lastStanding: 0, timeout: 0 };
+  const rounds = [];
+  const totals = { attacks: 0, misses: 0, defenceRemoved: 0, damaged: 0, destroyed: 0, repairs: 0, defenceAdded: 0 };
+
+  for (let g = 0; g < games; g++) {
+    const result = playMatch(deck, cfg, rng);
+    reasons[result.reason]++;
+    if (result.winner !== null) {
+      wins[result.winner]++;
+      rounds.push(result.round);
+    }
+    for (const p of result.players) for (const key of Object.keys(totals)) totals[key] += p.stats[key];
+  }
+
+  rounds.sort((a, b) => a - b);
+  const pick = (p) => rounds[Math.min(rounds.length - 1, Math.floor(p * rounds.length))] ?? null;
+  return {
+    config: cfg,
+    games,
+    seed,
+    deck: describeDeck(deck),
+    wins,
+    reasons,
+    rounds: {
+      mean: rounds.length ? rounds.reduce((a, b) => a + b, 0) / rounds.length : null,
+      p10: pick(0.1),
+      median: pick(0.5),
+      p90: pick(0.9),
+      max: rounds[rounds.length - 1] ?? null,
+    },
+    perGame: Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, v / games])),
+  };
+}

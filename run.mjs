@@ -3,7 +3,7 @@ import { buildDeck, validateDeck } from './src/deck.js';
 import { simulate } from './src/simulator.js';
 import { formatReport } from './src/report.js';
 
-const [games = '1000', seed = '1', policy = 'planner', freeBlue = '1', minBlueCards = '0'] = process.argv.slice(2);
+const [games = '1000', seed = '1', policy = 'planner', freeBlue = '0', minBlueCards = '2'] = process.argv.slice(2);
 const deck = buildDeck();
 const problems = validateDeck(deck);
 if (problems.length) console.warn('Deck problems:', problems.join('; '));

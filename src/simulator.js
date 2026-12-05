@@ -9,8 +9,8 @@ export const DEFAULT_CONFIG = {
   gridSize: 6,
   startingHand: 6,
   landingCards: 3,
-  freeBlue: 1,
-  minBlueCards: 0, // mulligan until the hand has this many cards with a blue edge (0 = no mulligan)
+  freeBlue: 0,
+  minBlueCards: 2, // free mulligan until the hand has this many cards with a blue edge (0 = no mulligan)
   maxMulligans: 50,
   maxTurns: 200,
   policy: 'planner', // 'planner' (beam search) | 'greedy' (one card at a time) | 'random'
@@ -25,22 +25,22 @@ export const DEFAULT_CONFIG = {
 // Edge order is N, E, S, W.
 const DIRS = [[-1, 0], [0, 1], [1, 0], [0, -1]];
 
-const rotate = (edges, turns) => edges.map((_, i) => edges[(i - turns + 4) % 4]);
+export const rotate = (edges, turns) => edges.map((_, i) => edges[(i - turns + 4) % 4]);
 
-function emptyGrid(size) {
+export function emptyGrid(size) {
   return Array.from({ length: size }, () => Array(size).fill(null));
 }
 
-function countResources(grid) {
+export function countResources(grid) {
   const size = grid.length;
   const res = { B: 0, G: 0, R: 0 };
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
       const card = grid[r][c];
-      if (!card) continue;
+      if (!card || card.damaged) continue; // damaged cards produce nothing
       // East and south neighbours only, so each join is counted once.
-      const east = c + 1 < size ? grid[r][c + 1] : null;
-      const south = r + 1 < size ? grid[r + 1][c] : null;
+      const east = c + 1 < size && !grid[r][c + 1]?.damaged ? grid[r][c + 1] : null;
+      const south = r + 1 < size && !grid[r + 1][c]?.damaged ? grid[r + 1][c] : null;
       if (east && card.edges[1] !== '_' && card.edges[1] === east.edges[3]) res[card.edges[1]]++;
       if (south && card.edges[2] !== '_' && card.edges[2] === south.edges[0]) res[south.edges[0]]++;
     }
@@ -67,7 +67,7 @@ function scorePlacement(grid, row, col, edges, blueWeight) {
       continue;
     }
     const neighbour = grid[nr][nc];
-    if (neighbour && neighbour.edges[(d + 2) % 4] === edge) score += edge === 'B' ? blueWeight : 1;
+    if (neighbour && !neighbour.damaged && neighbour.edges[(d + 2) % 4] === edge) score += edge === 'B' ? blueWeight : 1;
   }
   return score;
 }
@@ -75,6 +75,8 @@ function scorePlacement(grid, row, col, edges, blueWeight) {
 function candidateCells(grid, landing) {
   const size = grid.length;
   const cells = [];
+  // A grid wiped out by attacks restarts like the landing turn.
+  if (!landing && !grid.some((line) => line.some(Boolean))) landing = true;
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
       if (grid[r][c]) continue;
@@ -115,14 +117,14 @@ function listPlacements(grid, hand, landing, blueWeight, rng) {
 }
 
 const withCard = (grid, { row, col, edges }, id) =>
-  grid.map((line, r) => (r === row ? line.map((cell, c) => (c === col ? { id, edges } : cell)) : line));
+  grid.map((line, r) => (r === row ? line.map((cell, c) => (c === col ? { id, edges, damaged: false, defence: 0 } : cell)) : line));
 
 const gridKey = (grid) =>
   grid.flat().map((card) => (card ? `${card.id}:${card.edges.join('')}` : '.')).join('|');
 
 // Chooses where `count` cards from the hand go this turn.
 // Returns the resulting grid and remaining hand.
-function planPlacements(grid, hand, count, landing, cfg, rng) {
+export function planPlacements(grid, hand, count, landing, cfg, rng) {
   if (cfg.policy === 'random') {
     let state = { grid, hand };
     for (let i = 0; i < count; i++) {
@@ -159,18 +161,23 @@ function planPlacements(grid, hand, count, landing, cfg, rng) {
   return beam[0];
 }
 
-export function playGame(deckCards, config, rng) {
-  const { gridSize, startingHand, landingCards, freeBlue, maxTurns } = config;
-  const total = gridSize * gridSize;
-  let deck = shuffle(deckCards.slice(), rng);
-  let hand = deck.splice(0, startingHand);
-  let mulligans = 0;
+export function dealOpeningHand(deckCards, config, rng) {
   const blueCards = (cards) => cards.filter((card) => card.edges.includes('B')).length;
+  let deck = shuffle(deckCards.slice(), rng);
+  let hand = deck.splice(0, config.startingHand);
+  let mulligans = 0;
   while (blueCards(hand) < config.minBlueCards && mulligans < config.maxMulligans) {
     mulligans++;
     deck = shuffle(deckCards.slice(), rng);
-    hand = deck.splice(0, startingHand);
+    hand = deck.splice(0, config.startingHand);
   }
+  return { deck, hand, mulligans };
+}
+
+export function playGame(deckCards, config, rng) {
+  const { gridSize, startingHand, landingCards, freeBlue, maxTurns } = config;
+  const total = gridSize * gridSize;
+  let { deck, hand, mulligans } = dealOpeningHand(deckCards, config, rng);
   let grid = emptyGrid(gridSize);
   const turns = [];
   let placed = 0;

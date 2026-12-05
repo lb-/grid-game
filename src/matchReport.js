@@ -1,0 +1,20 @@
+const fmt = (n, digits = 1) => (n == null ? '-' : Number(n).toFixed(digits));
+
+export function formatMatchReport(result) {
+  const { config, games, wins, reasons, rounds, perGame: g } = result;
+  const pct = (n) => `${fmt((n / games) * 100)}%`;
+  const hits = g.damaged + g.destroyed + g.defenceRemoved;
+  return [
+    `Matches: ${games}  Seed: ${result.seed}  Players: ${config.players}  Attacks: ${config.attacks ? 'on' : 'off'}`,
+    `Grid ${config.gridSize}x${config.gridSize} | free blue ${config.freeBlue} | mulligan until ${config.minBlueCards}+ blue cards`,
+    '',
+    `Wins by seat: ${wins.map((w, i) => `P${i + 1} ${pct(w)}`).join('  ')}  Timeouts: ${pct(reasons.timeout)}`,
+    `Ended by: full grid ${pct(reasons.fullGrid)}, elimination ${pct(reasons.eliminated)}`,
+    `Winning round: mean ${fmt(rounds.mean)} | p10 ${rounds.p10} | median ${rounds.median} | p90 ${rounds.p90} | max ${rounds.max}`,
+    '',
+    `Per game (all players): attacks ${fmt(g.attacks)}, misses ${fmt(g.misses)}, ` +
+      `defence removed ${fmt(g.defenceRemoved)}, cards damaged ${fmt(g.damaged)}, cards destroyed ${fmt(g.destroyed)}`,
+    `Hit rate: ${fmt(g.attacks ? (hits / g.attacks) * 100 : 0)}% of attacks hit a card`,
+    `Defence tokens added ${fmt(g.defenceAdded)}, repairs ${fmt(g.repairs)}`,
+  ].join('\n');
+}
